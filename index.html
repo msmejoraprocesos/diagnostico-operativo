@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnóstico Operativo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Serif+Display:ital@0;1&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --navy:#1B2A4A;--red:#C0392B;--red-light:#FAECE7;
+  --blue-light:#D6E4F0;--gray:#F5F6F8;--gray-mid:#E8E9ED;--gray-dark:#6B7280;
+  --text:#1a1a2e;--white:#fff;--green:#1B7A4B;
+  --radius:10px;--shadow:0 2px 12px rgba(27,42,74,.08);
+}
+body{font-family:'DM Sans',sans-serif;background:#F0F2F7;color:var(--text);min-height:100vh}
+
+/* ── TOPBAR ── */
+.topbar{background:var(--navy);padding:0 1.5rem;display:flex;align-items:center;justify-content:space-between;height:56px;position:sticky;top:0;z-index:100;box-shadow:0 2px 16px rgba(0,0,0,.25)}
+.topbar-left{display:flex;align-items:center;gap:10px}
+.topbar-left span{color:#fff;font-weight:600;font-size:14px}
+.topbar-right{display:flex;gap:6px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:7px;font-family:inherit;font-size:12.5px;font-weight:500;cursor:pointer;border:none;transition:all .15s;white-space:nowrap}
+.btn-ghost{background:rgba(255,255,255,.1);color:#fff;border:1px solid rgba(255,255,255,.2)}
+.btn-ghost:hover{background:rgba(255,255,255,.2)}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover{background:#a93226}
+.btn-green{background:var(--green);color:#fff}
+.btn-green:hover{background:#155f3a}
+.btn-outline{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.btn-outline:hover{background:var(--blue-light)}
+.btn-navy{background:var(--navy);color:#fff;border:1px solid rgba(255,255,255,.3)}
+.btn-navy:hover{background:#243a5e}
+.save-status{font-size:11px;color:rgba(255,255,255,.55);display:flex;align-items:center;gap:5px}
+.save-dot{width:7px;height:7px;border-radius:50%;background:#6B7280;flex-shrink:0;transition:background .3s}
+.save-dot.saved{background:#2ecc71}
+.save-dot.saving{background:#f39c12;animation:pulse .7s infinite}
+.save-dot.error{background:#e74c3c}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── SHELL ── */
+.shell{max-width:960px;margin:0 auto;padding:1.5rem 1.5rem 4rem}
+
+/* ── HISTORIAL PANEL ── */
+.hist-panel{background:var(--white);border-radius:14px;box-shadow:var(--shadow);margin-bottom:1.5rem;overflow:hidden}
+.hist-header{background:var(--navy);padding:.9rem 1.5rem;display:flex;align-items:center;justify-content:space-between;cursor:pointer}
+.hist-header span{color:#fff;font-weight:600;font-size:14px;display:flex;align-items:center;gap:8px}
+.hist-body{display:none;padding:1rem 1.5rem}
+.hist-body.open{display:block}
+.hist-empty{text-align:center;padding:2rem;color:var(--gray-dark);font-size:13px}
+.proj-list{display:flex;flex-direction:column;gap:.6rem}
+.proj-card{background:var(--gray);border-radius:9px;padding:.9rem 1rem;display:flex;align-items:center;justify-content:space-between;gap:1rem;border:1.5px solid transparent;transition:border .15s;cursor:pointer}
+.proj-card:hover{border-color:var(--navy);background:var(--blue-light)}
+.proj-card.active-proj{border-color:var(--green);background:#D5F5E3}
+.proj-info{flex:1;min-width:0}
+.proj-name{font-weight:600;font-size:13.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.proj-meta{font-size:11.5px;color:var(--gray-dark);margin-top:2px}
+.proj-actions{display:flex;gap:5px;flex-shrink:0}
+.icon-btn{width:30px;height:30px;border-radius:6px;border:1px solid var(--gray-mid);background:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;color:var(--gray-dark)}
+.icon-btn:hover{border-color:var(--navy);color:var(--navy)}
+.icon-btn.danger:hover{border-color:var(--red);color:var(--red);background:#fff0ee}
+
+/* ── COVER CARD ── */
+.cover-card{background:var(--white);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:1.25rem}
+.cover-hero{background:var(--navy);padding:2rem 2rem 1.75rem;position:relative}
+.cover-hero::after{content:'';position:absolute;bottom:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red) 0%,#E67E22 100%)}
+.logo-zone{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;margin-bottom:1.25rem}
+.logo-upload{width:120px;height:62px;border:2px dashed rgba(255,255,255,.3);border-radius:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;gap:3px;transition:all .2s;flex-shrink:0}
+.logo-upload:hover{border-color:rgba(255,255,255,.6);background:rgba(255,255,255,.05)}
+.logo-upload span{color:rgba(255,255,255,.5);font-size:10.5px;text-align:center;line-height:1.3}
+.logo-upload img{width:100%;height:100%;object-fit:contain;border-radius:7px}
+#logoInput{display:none}
+.cover-title{color:#fff;font-family:'DM Serif Display',serif;font-size:24px;line-height:1.2;margin-bottom:4px}
+.cover-sub{color:rgba(255,255,255,.6);font-size:13px;font-weight:300}
+.project-meta{padding:1.25rem 1.5rem}
+.meta-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.9rem}
+.meta-field{display:flex;flex-direction:column;gap:4px}
+.meta-field label{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-dark)}
+.meta-field input{border:1.5px solid var(--gray-mid);border-radius:7px;padding:7px 11px;font-family:inherit;font-size:13.5px;color:var(--text);background:var(--gray);transition:border .15s;outline:none}
+.meta-field input:focus{border-color:var(--navy);background:#fff}
+.meta-field input::placeholder{color:#bbb}
+
+/* ── SECTION NAV ── */
+.section-nav{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1.25rem;position:sticky;top:56px;z-index:90;background:#F0F2F7;padding:10px 0}
+.pill{padding:5px 13px;border-radius:20px;font-size:11.5px;font-weight:500;cursor:pointer;border:1.5px solid var(--gray-mid);transition:all .15s;background:var(--white);color:var(--gray-dark)}
+.pill:hover,.pill.active{background:var(--navy);color:#fff;border-color:var(--navy)}
+
+/* ── SECTION BLOCK ── */
+.section-block{margin-bottom:1.25rem;border-radius:13px;overflow:hidden;box-shadow:var(--shadow)}
+.section-header{padding:.9rem 1.4rem;display:flex;align-items:center;gap:10px;cursor:pointer;user-select:none}
+.sec-num{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:12px;color:#fff;flex-shrink:0}
+.sec-title{color:#fff;font-weight:600;font-size:14px;flex:1}
+.sec-profile{color:rgba(255,255,255,.6);font-size:11.5px}
+.chevron{transition:transform .2s;flex-shrink:0;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;width:16px;height:16px}
+.chevron.open{transform:rotate(180deg)}
+.section-body{background:var(--white);display:none}
+.section-body.open{display:block}
+
+/* ── MODULE ── */
+.module{padding:1.1rem 1.4rem;border-bottom:1px solid var(--gray-mid)}
+.module:last-child{border-bottom:none}
+.module-label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--navy);background:var(--blue-light);display:inline-block;padding:3px 10px;border-radius:5px;margin-bottom:.9rem}
+
+/* ── QUESTION ── */
+.question{margin-bottom:1.1rem;padding-bottom:1.1rem;border-bottom:1px dashed var(--gray-mid)}
+.question:last-child{border-bottom:none;margin-bottom:0;padding-bottom:0}
+.q-head{display:flex;align-items:flex-start;gap:9px;margin-bottom:7px}
+.q-num{min-width:24px;height:24px;border-radius:50%;background:var(--red);color:#fff;font-size:10.5px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.q-text{font-size:13.5px;font-weight:600;color:var(--text);line-height:1.5}
+.q-subs{margin:5px 0 8px 33px}
+.q-sub{font-size:12px;color:var(--gray-dark);display:flex;align-items:flex-start;gap:5px;line-height:1.4;margin-bottom:3px}
+.q-sub::before{content:'→';color:var(--red);flex-shrink:0}
+.q-answer{margin-left:33px}
+.q-answer textarea{width:100%;border:1.5px solid var(--gray-mid);border-radius:7px;padding:9px 11px;font-family:inherit;font-size:13px;color:var(--text);background:var(--gray);resize:vertical;min-height:64px;transition:border .15s;outline:none;line-height:1.5}
+.q-answer textarea:focus{border-color:var(--navy);background:#fff}
+.q-answer textarea::placeholder{color:#bbb}
+.scale-label{margin:6px 0 4px 33px;font-size:10.5px;font-weight:700;color:var(--gray-dark);text-transform:uppercase;letter-spacing:.05em}
+.scale-row{margin:0 0 8px 33px;display:flex;gap:8px;flex-wrap:wrap}
+.scale-opt{display:flex;align-items:center;gap:4px;cursor:pointer}
+.scale-opt input[type=radio]{accent-color:var(--navy);cursor:pointer;width:13px;height:13px}
+.scale-opt span{font-size:11px;color:var(--gray-dark)}
+
+/* ── KPI ── */
+.kpi-table-wrap{overflow-x:auto}
+.kpi-table{width:100%;border-collapse:collapse;font-size:12px}
+.kpi-table th{background:var(--navy);color:#fff;padding:8px 11px;text-align:left;font-weight:500;white-space:nowrap}
+.kpi-table td{padding:7px 11px;border-bottom:1px solid var(--gray-mid);vertical-align:middle}
+.kpi-table tr:nth-child(even) td{background:var(--gray)}
+.kpi-table input{border:1px solid var(--gray-mid);border-radius:5px;padding:4px 7px;font-family:inherit;font-size:11.5px;width:100%;background:#fff;outline:none}
+.kpi-table input:focus{border-color:var(--navy)}
+.semaforo-sel{border:1px solid var(--gray-mid);border-radius:5px;padding:4px 5px;font-size:11.5px;cursor:pointer;background:#fff;width:100%}
+
+/* ── WORKAROUND ── */
+.wa-item{background:var(--gray);border-radius:9px;padding:.9rem;margin-bottom:.65rem}
+.wa-item:last-child{margin-bottom:0}
+.wa-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.45rem;margin-top:.45rem}
+.wa-grid input{border:1px solid var(--gray-mid);border-radius:6px;padding:5px 8px;font-family:inherit;font-size:12px;background:#fff;outline:none;width:100%}
+.wa-grid input:focus{border-color:var(--navy)}
+
+/* ── ODOO ── */
+.odoo-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.odoo-table th{background:var(--navy);color:#fff;padding:8px 13px;text-align:left;font-weight:500}
+.odoo-table td{padding:7px 13px;border-bottom:1px solid var(--gray-mid)}
+.odoo-table tr:nth-child(even) td{background:var(--gray)}
+.odoo-table select,.odoo-table input{border:1px solid var(--gray-mid);border-radius:5px;padding:4px 7px;font-family:inherit;font-size:11.5px;background:#fff;outline:none;width:100%}
+
+/* ── CLOSING ── */
+.closing-grid{display:grid;grid-template-columns:1fr 1fr;gap:.9rem;padding:1.25rem 1.4rem}
+.closing-field{display:flex;flex-direction:column;gap:4px}
+.closing-field label{font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--gray-dark)}
+.closing-field textarea{border:1.5px solid var(--gray-mid);border-radius:7px;padding:8px 11px;font-family:inherit;font-size:12.5px;min-height:56px;resize:vertical;background:var(--gray);outline:none}
+.closing-field textarea:focus{border-color:var(--navy);background:#fff}
+
+/* ── SECTION COLORS ── */
+.s0 .section-header{background:#1B2A4A}
+.s1 .section-header{background:#1B3A6B}
+.s2 .section-header{background:#1B4A5A}
+.s3 .section-header{background:#2C3E50}
+.s4 .section-header{background:#1A3C5E}
+.s5 .section-header{background:#2E4057}
+.s6 .section-header{background:#C0392B}
+.s7 .section-header{background:#273746}
+.s8 .section-header{background:#17202A}
+
+/* ── TOAST ── */
+.toast-wrap{position:fixed;bottom:1.5rem;right:1.5rem;z-index:500;display:flex;flex-direction:column;gap:.5rem;pointer-events:none}
+.toast{background:var(--navy);color:#fff;padding:.75rem 1.25rem;border-radius:10px;font-size:13px;font-weight:500;opacity:0;transform:translateY(10px);transition:all .25s;pointer-events:none;max-width:280px;box-shadow:0 4px 20px rgba(0,0,0,.2)}
+.toast.show{opacity:1;transform:translateY(0)}
+.toast.success{background:var(--green)}
+.toast.error{background:var(--red)}
+
+/* ── MODAL ── */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200;display:none;align-items:center;justify-content:center}
+.modal-bg.open{display:flex}
+.modal{background:#fff;border-radius:14px;padding:1.75rem;width:360px;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+.modal h2{font-size:17px;font-weight:600;margin-bottom:.4rem;color:var(--navy)}
+.modal p{font-size:12.5px;color:var(--gray-dark);margin-bottom:1.25rem;line-height:1.5}
+.modal-btns{display:flex;flex-direction:column;gap:.65rem}
+.modal-btn{display:flex;align-items:center;gap:11px;padding:12px 16px;border-radius:9px;border:1.5px solid var(--gray-mid);cursor:pointer;background:#fff;font-family:inherit;transition:all .15s;text-align:left}
+.modal-btn:hover{border-color:var(--navy);background:var(--gray)}
+.modal-btn .mb-icon{width:34px;height:34px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:17px}
+.modal-btn .mb-text strong{display:block;font-size:13.5px;color:var(--text)}
+.modal-btn .mb-text span{font-size:11.5px;color:var(--gray-dark)}
+.modal-close{margin-top:.9rem;width:100%;padding:8px;border-radius:7px;border:none;background:var(--gray-mid);cursor:pointer;font-family:inherit;font-size:12.5px;color:var(--gray-dark)}
+.modal-close:hover{background:#d1d5db}
+
+/* ── CONFIRM MODAL ── */
+.confirm-modal{background:#fff;border-radius:14px;padding:1.75rem;width:340px;box-shadow:0 8px 40px rgba(0,0,0,.2)}
+.confirm-modal h3{font-size:16px;font-weight:600;color:var(--navy);margin-bottom:.5rem}
+.confirm-modal p{font-size:13px;color:var(--gray-dark);margin-bottom:1.25rem;line-height:1.5}
+.confirm-actions{display:flex;gap:.6rem;justify-content:flex-end}
+
+@media(max-width:640px){
+  .meta-grid{grid-template-columns:1fr 1fr}
+  .wa-grid{grid-template-columns:1fr}
+  .closing-grid{grid-template-columns:1fr}
+  .topbar{padding:0 .9rem}
+  .shell{padding:1rem .75rem 3rem}
+  .topbar-right .save-status{display:none}
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="topbar-left">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>
+    <span>Diagnóstico Operativo</span>
+  </div>
+  <div class="topbar-right">
+    <div class="save-status">
+      <div class="save-dot" id="saveDot"></div>
+      <span id="saveStatusText">Sin guardar</span>
+    </div>
+    <button class="btn btn-green" onclick="saveToCloud()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      Guardar
+    </button>
+    <button class="btn btn-ghost" onclick="openModal()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      Exportar
+    </button>
+    <button class="btn btn-red" onclick="confirmClear()">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+      Nuevo
+    </button>
+  </div>
+</div>
+
+<div class="shell">
+
+  <!-- HISTORIAL -->
+  <div class="hist-panel">
+    <div class="hist-header" onclick="toggleHist()">
+      <span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Historial de proyectos
+      </span>
+      <div style="display:flex;align-items:center;gap:8px">
+        <span id="projCount" style="background:rgba(255,255,255,.2);color:#fff;font-size:11px;padding:2px 9px;border-radius:20px;font-weight:600">cargando…</span>
+        <svg id="histChevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </div>
+    </div>
+    <div class="hist-body" id="histBody">
+      <div class="hist-empty" id="histEmpty">Cargando proyectos…</div>
+      <div class="proj-list" id="projList"></div>
+      <div style="margin-top:1rem;padding-top:.9rem;border-top:1px solid var(--gray-mid)">
+        <button class="btn btn-outline" style="font-size:12px" onclick="loadProjects()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 102.13-9.36L1 10"/></svg>
+          Actualizar lista
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- COVER -->
+  <div class="cover-card">
+    <div class="cover-hero">
+      <div class="logo-zone">
+        <div class="logo-upload" onclick="document.getElementById('logoInput').click()" id="logoBox">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/></svg>
+          <span>Subir logo<br>PNG / JPG</span>
+        </div>
+        <input type="file" id="logoInput" accept="image/*" onchange="loadLogo(this)">
+        <div>
+          <div class="cover-title">Cuestionario Maestro<br>de Diagnóstico Operativo</div>
+          <div class="cover-sub">Transformación Digital — Inventarios, Compras y Producción</div>
+        </div>
+      </div>
+    </div>
+    <div class="project-meta">
+      <div class="meta-grid">
+        <div class="meta-field"><label>Cliente</label><input type="text" id="meta_cliente" placeholder="Nombre del cliente"></div>
+        <div class="meta-field"><label>Nombre del proyecto</label><input type="text" id="meta_proyecto" placeholder="Ej: Transformación Digital"></div>
+        <div class="meta-field"><label>Fecha de sesión</label><input type="date" id="meta_fecha"></div>
+        <div class="meta-field"><label>Consultor / Quien ejecuta</label><input type="text" id="meta_consultor" placeholder="Tu nombre"></div>
+        <div class="meta-field"><label>Entrevistado</label><input type="text" id="meta_entrevistado" placeholder="Nombre completo"></div>
+        <div class="meta-field"><label>Cargo del entrevistado</label><input type="text" id="meta_cargo" placeholder="Ej: Jefe de Almacén"></div>
+        <div class="meta-field"><label>Sucursal / Sede</label><input type="text" id="meta_sede" placeholder="Ej: El Marqués"></div>
+        <div class="meta-field"><label>Versión</label><input type="text" id="meta_version" placeholder="v1.0"></div>
+        <div class="meta-field"><label>Confidencialidad</label><input type="text" id="meta_conf" placeholder="Confidencial — Uso Interno"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SECTION NAV -->
+  <div class="section-nav" id="secNav"></div>
+
+  <!-- SECTIONS -->
+  <div id="sectionsContainer"></div>
+
+</div>
+
+<!-- EXPORT MODAL -->
+<div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <h2>Exportar cuestionario</h2>
+    <p>Se incluirán todos los datos del proyecto y respuestas capturadas en el formato elegido.</p>
+    <div class="modal-btns">
+      <button class="modal-btn" onclick="exportExcel()">
+        <div class="mb-icon" style="background:#E8F5E9">📊</div>
+        <div class="mb-text"><strong>Excel (.xlsx)</strong><span>5 hojas: proyecto, preguntas, KPIs, Odoo, workarounds</span></div>
+      </button>
+      <button class="modal-btn" onclick="exportPDF()">
+        <div class="mb-icon" style="background:#FFEBEE">📄</div>
+        <div class="mb-text"><strong>PDF</strong><span>Documento con formato de consultoría</span></div>
+      </button>
+      <button class="modal-btn" onclick="exportCSV()">
+        <div class="mb-icon" style="background:#E3F2FD">☁️</div>
+        <div class="mb-text"><strong>CSV para Google Sheets</strong><span>Descarga y abre Sheets para importar</span></div>
+      </button>
+    </div>
+    <button class="modal-close" onclick="closeModal()">Cancelar</button>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div class="modal-bg" id="confirmBg" onclick="if(event.target===this)closeConfirm()">
+  <div class="confirm-modal">
+    <h3 id="confirmTitle">¿Confirmar acción?</h3>
+    <p id="confirmMsg">Esta acción no se puede deshacer.</p>
+    <div class="confirm-actions">
+      <button class="btn" style="background:var(--gray-mid);color:var(--text)" onclick="closeConfirm()">Cancelar</button>
+      <button class="btn btn-red" id="confirmOkBtn">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOASTS -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<script>
+// ══════════════════════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════════════════════
+const API_URL = 'https://script.google.com/macros/s/AKfycbx4dA_5Cp0F_2CuK3kzNFadKToDciuX_06JolG7hzFVASOOxRSjVJkk5fzOTwoETnnZjA/exec';
+let currentProjectId = null;
+let logoDataURL = null;
+let autoSaveTimer = null;
+
+// ══════════════════════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════════════════════
+const SCALES = ['1-Inexistente','2-Básico/Manual','3-Parcial Odoo','4-Sistematizado','5-Optimizado'];
+
+const SECTIONS = [
+  {id:'s0',label:'Dirección',color:'#1B2A4A',profile:'Dirección General / Socio',objective:'Visión estratégica, dolores críticos y nivel de madurez digital.',modules:[{title:'0.1 — Contexto del Negocio',questions:[
+    {q:'¿Cuál es el principal problema que te quita el sueño hoy en términos operativos?',subs:['¿Es dinero atrapado en inventario, servicio al cliente, visibilidad o eficiencia interna?'],scale:'Madurez: Visibilidad de la operación en tiempo real'},
+    {q:'¿Hoy, si te pregunto cuánto vale el inventario total en este momento, puedes darme el número con confianza?',subs:['¿Sacas ese dato de Odoo, de Excel, de conteo físico o lo estimas?','¿Cuánto crees que se pierde mensualmente por inexactitud de inventario?'],scale:'Madurez: Exactitud de inventario'},
+    {q:'¿Cuántas sucursales operan como islas y cuántas como un sistema unificado hoy?',subs:['¿Qué tanto confías en lo que reporta cada sucursal vs. lo que muestra Odoo?'],scale:'Madurez: Visibilidad multisucursal'},
+    {q:'Descríbeme los 3 desperdicios de capital más grandes que identificas en la operación actual.',subs:['¿Material comprado de más? ¿Scrap no controlado? ¿Faltantes que generan paro?'],scale:'Madurez: Control de desperdicios'},
+    {q:'¿Cómo defines el éxito de este proyecto? ¿Qué métrica tiene que cambiar para que digas "valió la pena"?',subs:[],scale:null},
+    {q:'¿Qué tanto adoptó el equipo Odoo desde su implementación? ¿Hay resistencia activa o workarounds frecuentes?',subs:['¿Qué módulos están activos hoy?','¿Se usa para facturación, compras, inventario, producción, CRM?'],scale:'Madurez: Adopción de Odoo'},
+  ]}]},
+  {id:'s1',label:'Compras',color:'#1B3A6B',profile:'Jefe / Responsable de Compras',objective:'Ciclo completo: detección de necesidad → OC → recepción → alta en inventario.',modules:[
+    {title:'1.1 — Detección y Reorden',questions:[
+      {q:'¿Cómo sabes cuándo tienes que comprar un material? ¿Qué detona la solicitud?',subs:['¿Es alerta automática de Odoo?','¿El almacenista avisa que se acabó?','¿Producción manda WhatsApp porque ya no hay material?','¿Hay niveles mínimos por SKU?'],scale:'Madurez: Automatización del punto de reorden'},
+      {q:'¿Tienes configurados puntos de reorden en Odoo por producto y sucursal?',subs:['¿Quién los actualizó la última vez? ¿Están vigentes?'],scale:'Madurez: Gestión de reorden en sistema'},
+      {q:'Cuéntame el proceso desde que decides comprar hasta que generas la orden. Paso a paso.',subs:['¿Hay Requisición formal antes de la OC?','¿Quién autoriza? ¿Hay niveles por monto?','¿Se genera la OC en Odoo?'],scale:'Madurez: Flujo de autorización de compras'},
+      {q:'¿Cuántos proveedores manejas por material crítico (Foam, EPE, Coroplast, Madera)?',subs:['¿Tienes proveedores alternativos?','¿El proveedor principal ha fallado? ¿Con qué frecuencia?'],scale:'Madurez: Gestión y evaluación de proveedores'},
+      {q:'¿Cómo manejas los lead times de entrega de proveedores en el sistema?',subs:['¿Están capturados en Odoo?','¿Alguna vez producción se paró por falta de material que debía haber llegado?'],scale:'Madurez: Planificación de lead times'},
+      {q:'¿Tienes fichas técnicas por SKU que definan densidad, calibre, color y dimensiones?',subs:['¿El proveedor siempre entrega exactamente lo mismo?','¿Cómo detectas si el material no cumple la especificación?'],scale:'Madurez: Homologación técnica de materiales'},
+    ]},
+    {title:'1.2 — Recepción de Materiales',questions:[
+      {q:'¿Qué pasa físicamente cuando llega un camión con material? Descríbeme paso a paso.',subs:['¿Quién recibe? ¿Revisa contra la OC en Odoo?','¿Se verifica metraje o peso?','¿Se genera la entrada en Odoo en el momento o al día siguiente?'],scale:'Madurez: Proceso de recepción sistematizado'},
+      {q:'Cuando compras un rollo de 100 m, ¿verificas que efectivamente mida 100 m?',subs:['¿Alguna vez has recibido menos metraje del pagado? ¿Cuánto pierde la empresa por esto?'],scale:'Madurez: Validación técnica en recepción'},
+      {q:'¿Qué pasa si el material llega dañado o incompleto?',subs:['¿Se documenta en sistema o solo se avisa por teléfono?','¿Cómo se gestiona el crédito o reposición en Odoo?','¿Existe nota de rechazo formal?'],scale:'Madurez: Gestión de discrepancias'},
+      {q:'Cuando el material entra al almacén, ¿qué etiqueta o identificación física le ponen?',subs:['¿Tiene lote, fecha de entrada, número de OC?','¿Se escanea algún código?'],scale:'Madurez: Trazabilidad e identificación de lotes'},
+      {q:'¿Cómo convierten unidades de compra en unidades de consumo? (rollo → metro)',subs:['¿Odoo hace esa conversión automáticamente?','¿Hay materiales donde se hace manualmente y genera errores?'],scale:'Madurez: Gestión de UoM'},
+    ]},
+  ]},
+  {id:'s2',label:'Almacenes',color:'#1B4A5A',profile:'Jefe de Almacén / Logística',objective:'Control físico y lógico del inventario en insumos y PT, en todas las sedes.',modules:[
+    {title:'2.1 — Almacén de Insumos',questions:[
+      {q:'¿Cuántos almacenes físicamente diferentes tienen en la operación total?',subs:['¿Cada uno está configurado como almacén separado en Odoo?','¿Hay material que vive "entre" almacenes y no aparece en ninguno?'],scale:'Madurez: Configuración multisede en Odoo'},
+      {q:'¿Cómo está organizado físicamente el almacén de insumos?',subs:['¿Odoo conoce esa distribución (ubicaciones)?','¿El operador encuentra el material donde Odoo dice?','¿Con qué frecuencia hay discrepancias entre sistema y físico?'],scale:'Madurez: Gestión de ubicaciones'},
+      {q:'Si te pido el saldo exacto de Foam de 1" disponible HOY en El Marqués, ¿puedes dármelo en menos de 5 minutos?',subs:['¿El saldo de Odoo es confiable ahora mismo?','¿Cuándo fue el último inventario físico?'],scale:'Madurez: Exactitud del inventario'},
+      {q:'¿Aplican el método PEPS (FIFO) en la práctica?',subs:['¿El sistema los obliga o es decisión del operador?','¿Hay material que lleva meses sin moverse?'],scale:'Madurez: Control PEPS / FIFO'},
+      {q:'¿Cómo manejan los retazos o sobrantes de producción? ¿Regresan al almacén?',subs:['¿Con qué código entran?','¿Riesgo de contar el mismo sobrante dos veces?'],scale:'Madurez: Gestión de sobrantes'},
+      {q:'¿Cuántas veces al mes haces un ajuste de inventario en Odoo?',subs:['¿Qué tan grandes son esos ajustes en valor?','¿Sabes a qué se deben?'],scale:'Madurez: Control de ajustes'},
+    ]},
+    {title:'2.2 — Traspasos Multisucursal',questions:[
+      {q:'Cuando envías material de El Marqués a otra sucursal, ¿cómo lo haces en el sistema?',subs:['¿Se genera orden de transferencia en Odoo?','¿El stock viaja en estado "En Tránsito" o desaparece y aparece instantáneamente?'],scale:'Madurez: Gestión de traspasos en tránsito'},
+      {q:'¿La sucursal destino confirma la recepción en Odoo?',subs:['¿SKU por SKU o de forma global?','¿Qué pasa si llega menos de lo enviado?'],scale:'Madurez: Validación en traspasos'},
+      {q:'Si hay faltante en una sucursal pero exceso en otra, ¿cómo se entera compras?',subs:['¿Odoo genera alguna alerta?','¿Solo se entera cuando ya hay paro?'],scale:'Madurez: Visibilidad de balanceo'},
+    ]},
+    {title:'2.3 — Producto Terminado (PT)',questions:[
+      {q:'¿Cómo sabe ventas qué producto terminado hay disponible para vender?',subs:['¿Consultan Odoo? ¿Llaman al almacén?','¿Alguna vez se prometió algo que no había en existencia?'],scale:'Madurez: Disponibilidad de PT en tiempo real'},
+      {q:'Cuando se genera un pedido de venta, ¿el sistema reserva automáticamente el stock?',subs:['¿Puede pasar que dos vendedores vendan el mismo producto al mismo tiempo?'],scale:'Madurez: Reserva automática de stock'},
+      {q:'¿El picking de pedidos se hace con lista impresa, digital o de memoria?',subs:['¿Hay errores frecuentes de surtido?'],scale:'Madurez: Proceso de picking y packing'},
+    ]},
+  ]},
+  {id:'s3',label:'Producción',color:'#2C3E50',profile:'Jefe de Producción / Maquila',objective:'Flujo de transformación insumo → PT con énfasis en BOM, scrap y costeo real.',modules:[{title:'3.1 — Ingeniería y Control de Piso',questions:[
+    {q:'Para un producto terminado (ej: inserto de foam), ¿cuántos componentes tiene su BOM en Odoo?',subs:['¿La BOM refleja consumo bruto (antes del corte) o solo uso neto (pieza final)?','¿Dónde está contabilizada la merma de corte?'],scale:'Madurez: Exactitud de la BOM'},
+    {q:'¿Tienes tiempos estándar definidos para cada operación (corte, suajado, pegado)?',subs:['¿Están en Odoo como Hojas de Ruta?','¿Cómo sabes cuántas piezas produce una línea en un turno?'],scale:'Madurez: Tiempos estándar y capacidad'},
+    {q:'¿Cómo se crea una Orden de Fabricación? ¿Qué detona el proceso?',subs:['¿La genera ventas al entrar un pedido?','¿La OF está vinculada al pedido de venta?'],scale:'Madurez: Gestión de Órdenes de Fabricación'},
+    {q:'Cuando producción necesita material, ¿cómo lo solicita al almacén?',subs:['¿Hay vale de salida vinculado a la OF?','¿El operador simplemente toma material del rack?','¿Ese movimiento descuenta del inventario en tiempo real?'],scale:'Madurez: Control de surtido a piso'},
+    {q:'¿Dónde y cómo se registra el scrap durante la fabricación?',subs:['¿Hay código de scrap en Odoo?','¿Ese scrap afecta el costo de la orden?','¿Sabes tu porcentaje real de merma por material?'],scale:'Madurez: Control y registro de scrap'},
+    {q:'Cuando termina un lote, ¿cómo se declara que está listo y entra al almacén de PT?',subs:['¿Hay validación de calidad antes de la entrada a almacén?','¿Quién la hace y con qué criterio?'],scale:'Madurez: Control de calidad en PT'},
+    {q:'Para maquila (el cliente trae su material, ustedes solo transforman), ¿cómo controlan ese material?',subs:['¿Aparece en el inventario de Odoo?','¿Bajo qué cuenta o ubicación?','¿Cómo garantizan que el material del cliente A no se confunda con el B?'],scale:'Madurez: Control de material de terceros'},
+  ]}]},
+  {id:'s4',label:'Ventas / VMI',color:'#1A3C5E',profile:'Gerente / Ejecutivo de Ventas',objective:'Ciclo pedido-entrega-facturación y control de inventario en consignación.',modules:[
+    {title:'4.1 — Ciclo Pedido–Entrega',questions:[
+      {q:'Cuéntame el recorrido de un pedido desde que el cliente lo solicita hasta que sale el camión.',subs:['¿Se captura en Odoo desde el inicio?','¿Qué tan rápido puede el vendedor confirmar disponibilidad?','¿Cuántos pedidos se entregan completos vs. incompletos?'],scale:'Madurez: Ciclo order-to-delivery'},
+      {q:'¿Cómo manejan la promesa de entrega en 24 horas?',subs:['¿Hay pedidos que no se cumplen en 24h? ¿Con qué frecuencia?','¿Cuál es la principal razón de incumplimiento?'],scale:'Madurez: Cumplimiento OTIF'},
+      {q:'¿Cuándo se genera la factura?',subs:['¿Hay pedidos que salen sin factura?','¿Hay facturas que no coinciden con lo entregado?'],scale:'Madurez: Integración pedido-factura'},
+    ]},
+    {title:'4.2 — VMI / Kanban en Cliente',questions:[
+      {q:'¿Con cuántos clientes tienen operaciones de Kanban o VMI activas?',subs:['¿Qué % de ventas representa ese canal?'],scale:'Madurez: Escala del programa VMI'},
+      {q:'El material en el rack del cliente, ¿sigue apareciendo en el balance de inventario de la empresa?',subs:['¿Bajo qué ubicación lógica en Odoo?','¿Es consignación o ya se vendió al enviar?'],scale:'Madurez: Inventario en consignación'},
+      {q:'¿Cómo se entera la empresa que el cliente ya consumió material del rack?',subs:['¿El cliente reporta vía portal?','¿El chofer escanea lo que queda?','¿Cuántos días de demora hay entre consumo real y registro en Odoo?'],scale:'Madurez: Notificación de consumo VMI'},
+      {q:'¿Cómo controlan que el material del cliente no se mezcle con el stock general?',subs:['¿Puede venderse el mismo material que ya está reservado para un rack de cliente?'],scale:'Madurez: Segregación VMI vs. stock libre'},
+    ]},
+  ]},
+  {id:'s5',label:'Finanzas',color:'#2E4057',profile:'Director / Gerente Financiero / Contador',objective:'Método de valuación, integración contable y costeo de producción.',modules:[{title:'5.1 — Valuación y Costeo',questions:[
+    {q:'¿Qué método de valuación usan? ¿Costo Promedio, PEPS o Costo Estándar?',subs:['¿Lo eligieron conscientemente o es el default de Odoo?','¿Está configurado correctamente en todos los productos?'],scale:'Madurez: Configuración del método de valuación'},
+    {q:'¿Cómo obtienen el costo real de una orden de producción?',subs:['¿Incluye mano de obra, costos indirectos y material?','¿Pueden comparar costo planeado vs. real por orden?'],scale:'Madurez: Costeo real de producción'},
+    {q:'¿Los movimientos de almacén generan asientos contables automáticamente?',subs:['¿O se captura todo manualmente al cierre del mes?','¿Hay diferencias frecuentes entre inventario de almacén y contable?'],scale:'Madurez: Integración contable en tiempo real'},
+    {q:'¿Cuánto tiempo tarda el cierre contable mensual?',subs:['¿Qué parte se dedica a reconciliar inventario?','¿Cuáles son los tres ajustes más comunes cada mes?'],scale:'Madurez: Eficiencia del cierre mensual'},
+    {q:'¿Pueden ver la rentabilidad por proyecto, por cliente o por tipo de producto?',subs:['¿O solo ven la utilidad bruta general?'],scale:'Madurez: Rentabilidad analítica'},
+    {q:'¿Qué tan confiable es el dato de Costo de Ventas que reporta Odoo?',subs:['¿Hay ajustes manuales frecuentes?','¿El Costo de Ventas incluye correctamente el scrap y las mermas?'],scale:'Madurez: Confiabilidad del Costo de Ventas'},
+  ]}]},
+  {id:'s6',label:'KPIs',color:'#C0392B',profile:'Todos los perfiles',objective:'Medir el desempeño actual y comparar contra benchmarks de operaciones.',isKPI:true,modules:[]},
+  {id:'s7',label:'Diagnóstico Odoo',color:'#273746',profile:'Jefe de Almacén / IT / Dirección',objective:'Identificar qué módulos están activos, qué no se usa y qué se resuelve fuera del sistema.',isOdoo:true,modules:[]},
+  {id:'s8',label:'Cierre',color:'#17202A',profile:'Todos los perfiles',objective:'Consolidar hallazgos, gaps y pendientes al final de la sesión.',isClosing:true,modules:[]},
+];
+
+const KPI_BLOCKS = [
+  {title:'A — Exactitud y Control de Inventario',rows:[
+    ['Exactitud de Inventario (IRA) — % ubicaciones sin discrepancia vs. conteo físico','≥ 95%'],
+    ['Frecuencia de conteos cíclicos — veces al mes por categoría','≥ 1x / semana críticos'],
+    ['Rotación de Inventario — veces al año (COGS / Inventario promedio)','6–12x'],
+    ['Días de Inventario en Mano — días de consumo cubiertos','15–45 días'],
+    ['Valor de ajustes de inventario / mes (MXN)','< 0.5% del COGS'],
+    ['% de SKUs sin movimiento en +90 días (inventario muerto)','< 5% del total'],
+  ]},
+  {title:'B — Abastecimiento y Compras',rows:[
+    ['Tasa de Cumplimiento de Proveedor — % OC entregadas completas y a tiempo','≥ 90%'],
+    ['Lead Time promedio de compra (días desde OC hasta entrada almacén)','Varía; documentar'],
+    ['% de OC generadas automáticamente por Odoo vs. manualmente','< 20% manuales'],
+    ['Quiebres de stock por falta de abasto — eventos/mes','0 eventos'],
+    ['% de discrepancias en recepción vs. total recepciones','< 2%'],
+  ]},
+  {title:'C — Producción y Maquila',rows:[
+    ['% de scrap/merma real vs. consumo bruto planificado','< 5% (foam/EPE)'],
+    ['OEE (Eficiencia Global de Equipo) — si aplica maquinaria','≥ 65%'],
+    ['% de Órdenes de Fabricación cerradas en tiempo','≥ 90%'],
+    ['Tiempo promedio de ciclo producción (días OF → entrada PT)','Varía; documentar'],
+    ['Varianza costo real vs. costo estándar de OF (%)','< 5%'],
+  ]},
+  {title:'D — Servicio al Cliente',rows:[
+    ['OTIF — % pedidos entregados completos y en tiempo','≥ 95%'],
+    ['Tiempo promedio ciclo pedido-entrega (horas)','≤ 24h'],
+    ['% de pedidos con entrega incompleta','< 5%'],
+    ['Días de cuentas por cobrar (DSO)','30–45 días'],
+    ['Incidencias por surtido incorrecto al mes','0'],
+  ]},
+  {title:'E — Finanzas e Integración Contable',rows:[
+    ['Días de cierre contable mensual','≤ 5 días hábiles'],
+    ['Diferencia inventario contable vs. físico al cierre (%)','< 1%'],
+    ['% de movimientos de almacén con asiento automático en Odoo','100%'],
+    ['Margen bruto real por línea (fabricación vs. reventa)','Documentar baseline'],
+  ]},
+];
+
+const ODOO_MODULES = ['Inventario (Stock)','Compras (Purchase)','Ventas (Sales)','Facturación / Contabilidad','Fabricación (MRP)','Punto de Venta','CRM','Logística / Rutas','Calidad (Quality)','Mantenimiento'];
+
+// ══════════════════════════════════════════════════════════════
+//  RENDER
+// ══════════════════════════════════════════════════════════════
+let qCounter = 1;
+
+function render(){
+  const nav=document.getElementById('secNav');
+  const cont=document.getElementById('sectionsContainer');
+  nav.innerHTML=''; cont.innerHTML='';
+  qCounter=1;
+
+  SECTIONS.forEach((sec,si)=>{
+    const pill=document.createElement('div');
+    pill.className='pill'+(si===0?' active':'');
+    pill.textContent=sec.label;
+    pill.onclick=()=>document.getElementById('sec-'+sec.id)?.scrollIntoView({behavior:'smooth',block:'start'});
+    nav.appendChild(pill);
+
+    const block=document.createElement('div');
+    block.className='section-block '+sec.id;
+    block.id='sec-'+sec.id;
+
+    const hdr=document.createElement('div');
+    hdr.className='section-header';
+    hdr.style.background=sec.color;
+    hdr.innerHTML=`<div class="sec-num">${si}</div><div class="sec-title">${sec.label}</div><div class="sec-profile">${sec.profile}</div><svg class="chevron ${si===0?'open':''}" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>`;
+
+    const body=document.createElement('div');
+    body.className='section-body'+(si===0?' open':'');
+
+    const obj=document.createElement('div');
+    obj.style.cssText='padding:.8rem 1.4rem .5rem;font-size:12.5px;color:var(--gray-dark);border-bottom:1px solid var(--gray-mid);background:var(--gray)';
+    obj.innerHTML=`<strong style="color:var(--navy)">Objetivo:</strong> ${sec.objective}`;
+    body.appendChild(obj);
+
+    hdr.onclick=()=>{body.classList.toggle('open');hdr.querySelector('.chevron').classList.toggle('open');};
+
+    if(sec.isKPI) renderKPI(body);
+    else if(sec.isOdoo) renderOdoo(body);
+    else if(sec.isClosing) renderClosing(body);
+    else sec.modules.forEach(mod=>renderModule(body,mod));
+
+    block.appendChild(hdr);
+    block.appendChild(body);
+    cont.appendChild(block);
+  });
+}
+
+function renderModule(parent,mod){
+  const div=document.createElement('div');
+  div.className='module';
+  div.innerHTML=`<div class="module-label">${mod.title}</div>`;
+  mod.questions.forEach(qd=>renderQuestion(div,qd));
+  parent.appendChild(div);
+}
+
+function renderQuestion(parent,qd){
+  const n=qCounter++;
+  const id='q'+n;
+  const div=document.createElement('div');
+  div.className='question';
+  const subsHtml=qd.subs.map(s=>`<div class="q-sub"><span>${s}</span></div>`).join('');
+  const scaleHtml=qd.scale?`<div class="scale-label">${qd.scale}</div><div class="scale-row">${SCALES.map((s,i)=>`<label class="scale-opt"><input type="radio" name="scale_${id}" value="${i+1}"><span>${s}</span></label>`).join('')}</div>`:'';
+  div.innerHTML=`<div class="q-head"><div class="q-num">${n}</div><div class="q-text">${qd.q}</div></div><div class="q-subs">${subsHtml}</div>${scaleHtml}<div class="q-answer"><textarea id="${id}" placeholder="Respuesta / observaciones del consultor…" rows="3"></textarea></div>`;
+  parent.appendChild(div);
+}
+
+function renderKPI(parent){
+  KPI_BLOCKS.forEach(blk=>{
+    const mod=document.createElement('div');
+    mod.className='module';
+    mod.innerHTML=`<div class="module-label">Bloque ${blk.title}</div>`;
+    const wrap=document.createElement('div');
+    wrap.className='kpi-table-wrap';
+    const tbl=document.createElement('table');
+    tbl.className='kpi-table';
+    tbl.innerHTML=`<thead><tr><th style="width:44%">KPI</th><th>Reportado</th><th>Medido</th><th>Benchmark</th><th>🚦</th></tr></thead>`;
+    const tbody=document.createElement('tbody');
+    blk.rows.forEach((r,ri)=>{
+      const kid=`kpi_${blk.title.replace(/\W+/g,'_')}_${ri}`;
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td style="font-size:12px">${r[0]}</td><td><input type="text" id="${kid}_rep" placeholder="–"></td><td><input type="text" id="${kid}_med" placeholder="–"></td><td style="font-size:11.5px;color:var(--gray-dark)">${r[1]}</td><td><select class="semaforo-sel" id="${kid}_sem"><option value="">–</option><option value="🔴">🔴 Crítico</option><option value="🟡">🟡 Riesgo</option><option value="🟢">🟢 OK</option></select></td>`;
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    wrap.appendChild(tbl);
+    mod.appendChild(wrap);
+    parent.appendChild(mod);
+  });
+}
+
+function renderOdoo(parent){
+  const mod=document.createElement('div');
+  mod.className='module';
+  mod.innerHTML=`<div class="module-label">7.1 — Módulos Activos</div>`;
+  const wrap=document.createElement('div');
+  wrap.style.overflowX='auto';
+  const tbl=document.createElement('table');
+  tbl.className='odoo-table';
+  tbl.innerHTML=`<thead><tr><th>Módulo</th><th>Estado</th><th>Observaciones / Workarounds</th></tr></thead>`;
+  const tbody=document.createElement('tbody');
+  ODOO_MODULES.forEach((m,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td style="font-weight:500">${m}</td><td><select id="odoo_status_${i}"><option value="">–</option><option value="Activo">✅ Activo</option><option value="Parcial">⚠️ Parcial</option><option value="No usado">❌ No usado</option></select></td><td><input type="text" id="odoo_obs_${i}" placeholder="Notas…"></td>`;
+    tbody.appendChild(tr);
+  });
+  tbl.appendChild(tbody);
+  wrap.appendChild(tbl);
+  mod.appendChild(wrap);
+  parent.appendChild(mod);
+
+  const mod2=document.createElement('div');
+  mod2.className='module';
+  mod2.innerHTML=`<div class="module-label">7.2 — Workarounds Críticos</div><p style="font-size:12px;color:var(--gray-dark);margin-bottom:.9rem">¿Qué resuelven con Excel, WhatsApp o papel porque Odoo no lo soporta?</p>`;
+  for(let i=1;i<=8;i++){
+    const wa=document.createElement('div');
+    wa.className='wa-item';
+    wa.innerHTML=`<div style="font-size:11.5px;font-weight:700;color:var(--navy);margin-bottom:.4rem">Workaround #${i}</div><textarea id="wa_desc_${i}" placeholder="Descripción…" style="width:100%;border:1px solid var(--gray-mid);border-radius:6px;padding:7px 9px;font-family:inherit;font-size:12px;resize:vertical;min-height:46px;background:#fff;outline:none" rows="2"></textarea><div class="wa-grid"><input type="text" id="wa_proc_${i}" placeholder="Proceso afectado"><input type="text" id="wa_area_${i}" placeholder="Área"><input type="text" id="wa_freq_${i}" placeholder="Frecuencia"></div>`;
+    mod2.appendChild(wa);
+  }
+  parent.appendChild(mod2);
+}
+
+function renderClosing(parent){
+  const mod=document.createElement('div');
+  mod.className='module';
+  mod.innerHTML=`<div class="module-label">8.1 — Datos de la Sesión</div>`;
+  const grid=document.createElement('div');
+  grid.className='closing-grid';
+  [['cl_entrev','Entrevistado'],['cl_cargo','Cargo'],['cl_sede','Sede'],['cl_fecha','Fecha'],['cl_dur','Duración'],['cl_cons','Consultor']].forEach(([id,label])=>{
+    const div=document.createElement('div');
+    div.className='closing-field';
+    div.innerHTML=`<label>${label}</label><textarea id="${id}" rows="1" style="min-height:36px" placeholder="…"></textarea>`;
+    grid.appendChild(div);
+  });
+  mod.appendChild(grid);
+  parent.appendChild(mod);
+
+  const makeBlock=(title,prefix,count,placeholder)=>{
+    const m=document.createElement('div');
+    m.className='module';
+    m.innerHTML=`<div class="module-label">${title}</div>`;
+    for(let i=1;i<=count;i++){
+      const d=document.createElement('div');
+      d.className='closing-field';
+      d.style.marginBottom='.65rem';
+      d.innerHTML=`<label>${placeholder} ${i}</label><textarea id="${prefix}_${i}" rows="2" placeholder="…"></textarea>`;
+      m.appendChild(d);
+    }
+    parent.appendChild(m);
+  };
+  makeBlock('8.2 — Top 5 Hallazgos','cl_hall',5,'Hallazgo');
+  makeBlock('8.3 — Top 3 Gaps vs. Odoo','cl_gap',3,'Gap');
+  makeBlock('8.4 — Pendientes','cl_pend',4,'Pendiente');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  LOGO
+// ══════════════════════════════════════════════════════════════
+function loadLogo(input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    logoDataURL=e.target.result;
+    const box=document.getElementById('logoBox');
+    box.innerHTML=`<img src="${logoDataURL}" alt="Logo">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  COLLECT DATA
+// ══════════════════════════════════════════════════════════════
+function getMeta(){
+  return {
+    cliente:document.getElementById('meta_cliente')?.value||'',
+    proyecto:document.getElementById('meta_proyecto')?.value||'',
+    fecha:document.getElementById('meta_fecha')?.value||'',
+    consultor:document.getElementById('meta_consultor')?.value||'',
+    entrevistado:document.getElementById('meta_entrevistado')?.value||'',
+    cargo:document.getElementById('meta_cargo')?.value||'',
+    sede:document.getElementById('meta_sede')?.value||'',
+    version:document.getElementById('meta_version')?.value||'v1.0',
+    conf:document.getElementById('meta_conf')?.value||'Confidencial',
+  };
+}
+
+function collectQuestions(){
+  const rows=[]; let n=1;
+  SECTIONS.filter(s=>!s.isKPI&&!s.isOdoo&&!s.isClosing).forEach(sec=>{
+    sec.modules.forEach(mod=>{
+      mod.questions.forEach(qd=>{
+        const id='q'+n;
+        const checked=document.querySelector(`input[name="scale_${id}"]:checked`);
+        rows.push({num:n,seccion:sec.label,modulo:mod.title,pregunta:qd.q,sondeos:qd.subs.join(' | '),escala_madurez:checked?checked.value:'',respuesta:document.getElementById(id)?.value||''});
+        n++;
+      });
+    });
+  });
+  return rows;
+}
+
+function collectKPIs(){
+  const rows=[];
+  KPI_BLOCKS.forEach(blk=>{
+    blk.rows.forEach((r,ri)=>{
+      const kid=`kpi_${blk.title.replace(/\W+/g,'_')}_${ri}`;
+      rows.push({bloque:blk.title,kpi:r[0],benchmark:r[1],valor_reportado:document.getElementById(kid+'_rep')?.value||'',valor_medido:document.getElementById(kid+'_med')?.value||'',semaforo:document.getElementById(kid+'_sem')?.value||''});
+    });
+  });
+  return rows;
+}
+
+function collectOdoo(){
+  return ODOO_MODULES.map((m,i)=>({modulo:m,estado:document.getElementById(`odoo_status_${i}`)?.value||'',observaciones:document.getElementById(`odoo_obs_${i}`)?.value||''}));
+}
+
+function collectWorkarounds(){
+  const rows=[];
+  for(let i=1;i<=8;i++){
+    const desc=document.getElementById(`wa_desc_${i}`)?.value||'';
+    if(desc) rows.push({numero:i,descripcion:desc,proceso:document.getElementById(`wa_proc_${i}`)?.value||'',area:document.getElementById(`wa_area_${i}`)?.value||'',frecuencia:document.getElementById(`wa_freq_${i}`)?.value||''});
+  }
+  return rows;
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CLOUD SAVE / LOAD
+// ══════════════════════════════════════════════════════════════
+function setSaveStatus(status,text){
+  const dot=document.getElementById('saveDot');
+  const label=document.getElementById('saveStatusText');
+  dot.className='save-dot '+status;
+  label.textContent=text;
+}
+
+async function saveToCloud(){
+  const meta=getMeta();
+  if(!meta.cliente&&!meta.proyecto){
+    showToast('Completa al menos el nombre del cliente o proyecto antes de guardar.','error');
+    return;
+  }
+  setSaveStatus('saving','Guardando…');
+  const payload={
+    action:'saveProject',
+    projectId:currentProjectId||undefined,
+    meta,
+    questions:collectQuestions(),
+    kpis:collectKPIs(),
+    odooModules:collectOdoo(),
+    workarounds:collectWorkarounds(),
+  };
+  try{
+    const res=await fetch(API_URL,{method:'POST',body:JSON.stringify(payload)});
+    const data=await res.json();
+    if(data.ok){
+      currentProjectId=data.projectId;
+      setSaveStatus('saved','Guardado en Drive');
+      showToast('✓ Proyecto guardado correctamente en Google Sheets','success');
+      loadProjects();
+    } else {
+      setSaveStatus('error','Error al guardar');
+      showToast('Error: '+data.error,'error');
+    }
+  } catch(e){
+    setSaveStatus('error','Error de conexión');
+    showToast('Error de conexión con Google Sheets','error');
+  }
+}
+
+async function loadProjectData(projectId){
+  setSaveStatus('saving','Cargando…');
+  try{
+    const res=await fetch(API_URL+'?action=loadProject&projectId='+encodeURIComponent(projectId));
+    const data=await res.json();
+    if(!data.ok){ showToast('Error al cargar: '+data.error,'error'); setSaveStatus('error','Error'); return; }
+
+    currentProjectId=projectId;
+    const m=data.meta||{};
+    ['cliente','proyecto','fecha','consultor','entrevistado','cargo','sede','version','conf'].forEach(k=>{
+      const el=document.getElementById('meta_'+k); if(el) el.value=m[k]||'';
+    });
+
+    // Questions
+    (data.questions||[]).forEach(q=>{
+      const id='q'+q.num_pregunta;
+      const el=document.getElementById(id); if(el) el.value=q.respuesta||'';
+      if(q.escala_madurez){
+        const radio=document.querySelector(`input[name="scale_${id}"][value="${q.escala_madurez}"]`);
+        if(radio) radio.checked=true;
+      }
+    });
+
+    // KPIs
+    (data.kpis||[]).forEach(k=>{
+      KPI_BLOCKS.forEach(blk=>{
+        blk.rows.forEach((r,ri)=>{
+          if(r[0]===k.kpi){
+            const kid=`kpi_${blk.title.replace(/\W+/g,'_')}_${ri}`;
+            const rep=document.getElementById(kid+'_rep'); if(rep) rep.value=k.valor_reportado||'';
+            const med=document.getElementById(kid+'_med'); if(med) med.value=k.valor_medido||'';
+            const sem=document.getElementById(kid+'_sem'); if(sem) sem.value=k.semaforo||'';
+          }
+        });
+      });
+    });
+
+    // Odoo
+    (data.odooModules||[]).forEach(m=>{
+      const i=ODOO_MODULES.indexOf(m.modulo_odoo);
+      if(i>=0){
+        const s=document.getElementById(`odoo_status_${i}`); if(s) s.value=m.estado||'';
+        const o=document.getElementById(`odoo_obs_${i}`); if(o) o.value=m.observaciones||'';
+      }
+    });
+
+    // Workarounds
+    (data.workarounds||[]).forEach(w=>{
+      const n=w.numero;
+      const d=document.getElementById(`wa_desc_${n}`); if(d) d.value=w.descripcion||'';
+      const p=document.getElementById(`wa_proc_${n}`); if(p) p.value=w.proceso||'';
+      const a=document.getElementById(`wa_area_${n}`); if(a) a.value=w.area||'';
+      const f=document.getElementById(`wa_freq_${n}`); if(f) f.value=w.frecuencia||'';
+    });
+
+    setSaveStatus('saved','Cargado de Drive');
+    showToast(`✓ Proyecto "${m.cliente} — ${m.proyecto}" cargado correctamente`,'success');
+    document.querySelector('.cover-card')?.scrollIntoView({behavior:'smooth'});
+    document.querySelectorAll('.proj-card').forEach(c=>c.classList.remove('active-proj'));
+    document.getElementById('proj-'+projectId)?.classList.add('active-proj');
+  } catch(e){
+    setSaveStatus('error','Error');
+    showToast('Error de conexión al cargar','error');
+  }
+}
+
+async function loadProjects(){
+  try{
+    const res=await fetch(API_URL+'?action=listProjects');
+    const data=await res.json();
+    const list=document.getElementById('projList');
+    const empty=document.getElementById('histEmpty');
+    const count=document.getElementById('projCount');
+
+    if(!data.ok||!data.projects?.length){
+      empty.style.display='block';
+      empty.textContent='No hay proyectos guardados aún.';
+      list.innerHTML='';
+      count.textContent='0 proyectos';
+      return;
+    }
+
+    empty.style.display='none';
+    count.textContent=data.projects.length+' proyecto'+(data.projects.length!==1?'s':'');
+    list.innerHTML='';
+
+    data.projects.sort((a,b)=>new Date(b.updatedAt)-new Date(a.updatedAt)).forEach(p=>{
+      const card=document.createElement('div');
+      card.className='proj-card'+(p.projectId===currentProjectId?' active-proj':'');
+      card.id='proj-'+p.projectId;
+      const fecha=p.fecha?new Date(p.fecha+'T12:00:00').toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric'}):'Sin fecha';
+      const updated=p.updatedAt?new Date(p.updatedAt).toLocaleDateString('es-MX',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+      card.innerHTML=`
+        <div class="proj-info" onclick="loadProjectData('${p.projectId}')">
+          <div class="proj-name">${p.cliente||'Sin cliente'} — ${p.proyecto||'Sin nombre'}</div>
+          <div class="proj-meta">${fecha} · ${p.entrevistado||'Sin entrevistado'} · Actualizado: ${updated}</div>
+        </div>
+        <div class="proj-actions">
+          <button class="icon-btn" title="Cargar proyecto" onclick="loadProjectData('${p.projectId}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </button>
+          <button class="icon-btn danger" title="Eliminar proyecto" onclick="confirmDelete('${p.projectId}','${(p.cliente+' — '+p.proyecto).replace(/'/g,"\\'")}')">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/></svg>
+          </button>
+        </div>`;
+      list.appendChild(card);
+    });
+  } catch(e){
+    document.getElementById('projCount').textContent='Error';
+  }
+}
+
+async function deleteProject(projectId){
+  try{
+    const res=await fetch(API_URL,{method:'POST',body:JSON.stringify({action:'deleteProject',projectId})});
+    const data=await res.json();
+    if(data.ok){
+      showToast('Proyecto eliminado','success');
+      if(currentProjectId===projectId){currentProjectId=null;setSaveStatus('','Sin guardar');}
+      loadProjects();
+    } else showToast('Error al eliminar: '+data.error,'error');
+  } catch(e){ showToast('Error de conexión','error'); }
+}
+
+// ══════════════════════════════════════════════════════════════
+//  HISTORIAL PANEL
+// ══════════════════════════════════════════════════════════════
+function toggleHist(){
+  const body=document.getElementById('histBody');
+  const chev=document.getElementById('histChevron');
+  body.classList.toggle('open');
+  chev.style.transform=body.classList.contains('open')?'rotate(180deg)':'';
+}
+
+// ══════════════════════════════════════════════════════════════
+//  MODALS
+// ══════════════════════════════════════════════════════════════
+function openModal(){ document.getElementById('modalBg').classList.add('open'); }
+function closeModal(){ document.getElementById('modalBg').classList.remove('open'); }
+
+function confirmDelete(id,name){
+  document.getElementById('confirmTitle').textContent='Eliminar proyecto';
+  document.getElementById('confirmMsg').textContent=`¿Seguro que quieres eliminar "${name}"? Esta acción no se puede deshacer.`;
+  document.getElementById('confirmOkBtn').onclick=()=>{closeConfirm();deleteProject(id);};
+  document.getElementById('confirmBg').classList.add('open');
+}
+
+function confirmClear(){
+  document.getElementById('confirmTitle').textContent='Nuevo cuestionario';
+  document.getElementById('confirmMsg').textContent='¿Seguro? Se limpiarán todos los campos. Guarda primero si no quieres perder los datos actuales.';
+  document.getElementById('confirmOkBtn').onclick=()=>{closeConfirm();clearAll();};
+  document.getElementById('confirmBg').classList.add('open');
+}
+
+function closeConfirm(){ document.getElementById('confirmBg').classList.remove('open'); }
+
+// ══════════════════════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════════════════════
+function showToast(msg,type=''){
+  const wrap=document.getElementById('toastWrap');
+  const t=document.createElement('div');
+  t.className='toast '+(type||'');
+  t.textContent=msg;
+  wrap.appendChild(t);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>t.classList.add('show')));
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},3500);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  CLEAR
+// ══════════════════════════════════════════════════════════════
+function clearAll(){
+  currentProjectId=null;
+  document.querySelectorAll('textarea,input[type=text],input[type=date]').forEach(el=>{
+    if(!el.id?.startsWith('meta_')) el.value='';
+    else if(el.id==='meta_fecha') el.valueAsDate=new Date();
+    else el.value='';
+  });
+  document.querySelectorAll('input[type=radio]').forEach(r=>r.checked=false);
+  document.querySelectorAll('select').forEach(s=>s.selectedIndex=0);
+  setSaveStatus('','Sin guardar');
+  showToast('Cuestionario limpio — listo para nueva sesión');
+}
+
+// ══════════════════════════════════════════════════════════════
+//  EXPORT EXCEL
+// ══════════════════════════════════════════════════════════════
+function exportExcel(){
+  closeModal();
+  const meta=getMeta();
+  const wb=XLSX.utils.book_new();
+  const ws0=XLSX.utils.aoa_to_sheet([['DIAGNÓSTICO OPERATIVO'],[''],['Cliente',meta.cliente],['Proyecto',meta.proyecto],['Fecha',meta.fecha],['Consultor',meta.consultor],['Entrevistado',meta.entrevistado],['Cargo',meta.cargo],['Sede',meta.sede],['Versión',meta.version],['Confidencialidad',meta.conf]]);
+  ws0['!cols']=[{wch:22},{wch:45}];
+  XLSX.utils.book_append_sheet(wb,ws0,'Datos del Proyecto');
+  const qRows=[['#','Sección','Módulo','Pregunta','Sondeos','Madurez','Respuesta'],...collectQuestions().map(r=>[r.num,r.seccion,r.modulo,r.pregunta,r.sondeos,r.escala_madurez,r.respuesta])];
+  const ws1=XLSX.utils.aoa_to_sheet(qRows);
+  ws1['!cols']=[{wch:5},{wch:14},{wch:26},{wch:55},{wch:50},{wch:14},{wch:60}];
+  XLSX.utils.book_append_sheet(wb,ws1,'Cuestionario y Respuestas');
+  const kpiRows=[['Bloque','KPI','Benchmark','Reportado','Medido','Semáforo'],...collectKPIs().map(k=>[k.bloque,k.kpi,k.benchmark,k.valor_reportado,k.valor_medido,k.semaforo])];
+  const ws2=XLSX.utils.aoa_to_sheet(kpiRows);
+  ws2['!cols']=[{wch:20},{wch:55},{wch:18},{wch:16},{wch:16},{wch:10}];
+  XLSX.utils.book_append_sheet(wb,ws2,'KPIs');
+  const odooRows=[['Módulo','Estado','Observaciones'],...collectOdoo().map(m=>[m.modulo,m.estado,m.observaciones])];
+  const ws3=XLSX.utils.aoa_to_sheet(odooRows);
+  ws3['!cols']=[{wch:28},{wch:14},{wch:50}];
+  XLSX.utils.book_append_sheet(wb,ws3,'Diagnóstico Odoo');
+  const waRows=[['#','Descripción','Proceso','Área','Frecuencia'],...collectWorkarounds().map(w=>[w.numero,w.descripcion,w.proceso,w.area,w.frecuencia])];
+  const ws4=XLSX.utils.aoa_to_sheet(waRows);
+  ws4['!cols']=[{wch:5},{wch:55},{wch:22},{wch:16},{wch:14}];
+  XLSX.utils.book_append_sheet(wb,ws4,'Workarounds');
+  XLSX.writeFile(wb,`Diagnostico_${(meta.cliente||'proyecto').replace(/\s+/g,'_')}_${meta.fecha||'sin-fecha'}.xlsx`);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  EXPORT PDF
+// ══════════════════════════════════════════════════════════════
+function exportPDF(){
+  closeModal();
+  const {jsPDF}=window.jspdf;
+  const doc=new jsPDF({orientation:'p',unit:'mm',format:'letter'});
+  const meta=getMeta();
+  const NAV=[27,42,74],RED=[192,57,43],LIGHT=[214,228,240];
+  doc.setFillColor(...NAV);doc.rect(0,0,216,75,'F');
+  doc.setFillColor(...RED);doc.rect(0,73,216,3,'F');
+  doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(18);
+  doc.text('Cuestionario Maestro de Diagnóstico Operativo',15,28,{maxWidth:185});
+  doc.setFontSize(10);doc.setFont('helvetica','normal');
+  doc.text('Transformación Digital — Inventarios, Compras y Producción',15,40);
+  doc.setFillColor(245,246,248);doc.roundedRect(10,85,196,55,3,3,'F');
+  const mf=[['Cliente',meta.cliente],['Proyecto',meta.proyecto],['Fecha',meta.fecha],['Consultor',meta.consultor],['Entrevistado',meta.entrevistado],['Cargo',meta.cargo],['Sede',meta.sede],['Versión',meta.version]];
+  mf.forEach(([k,v],i)=>{
+    const col=i<4?15:113,row=92+(i%4)*12;
+    doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.setTextColor(107,114,128);doc.text(k+':',col,row);
+    doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(26,26,46);doc.text(v||'—',col+20,row,{maxWidth:82});
+  });
+  let y=150;
+  const chk=(n=12)=>{if(y+n>265){doc.addPage();y=20;}};
+  const secHdr=(title,color=NAV)=>{chk(14);doc.setFillColor(...color);doc.rect(0,y-5,216,11,'F');doc.setTextColor(255,255,255);doc.setFont('helvetica','bold');doc.setFontSize(9.5);doc.text(title,10,y+2);y+=13;};
+  const modLbl=(title)=>{chk(9);doc.setFillColor(...LIGHT);doc.roundedRect(10,y-3,196,8,2,2,'F');doc.setTextColor(27,42,74);doc.setFont('helvetica','bold');doc.setFontSize(8);doc.text(title,14,y+1.5);y+=11;};
+  const qData=collectQuestions();
+  let si=0;
+  SECTIONS.filter(s=>!s.isKPI&&!s.isOdoo&&!s.isClosing).forEach(sec=>{
+    secHdr(`${si++}. ${sec.label} — ${sec.profile}`);
+    sec.modules.forEach(mod=>{
+      modLbl(mod.title);
+      mod.questions.forEach(qd=>{
+        const row=qData.find(r=>r.pregunta===qd.q);
+        chk(18);
+        doc.setFillColor(250,236,231);doc.circle(13,y,2.2,'F');
+        doc.setTextColor(192,57,43);doc.setFont('helvetica','bold');doc.setFontSize(7.5);doc.text(String(row?.num||''),13,y+.8,{align:'center'});
+        doc.setTextColor(26,26,46);doc.setFontSize(8.5);
+        const lines=doc.splitTextToSize(qd.q,182);doc.text(lines,19,y+.8);y+=lines.length*4+2;
+        if(row?.respuesta){chk(8);doc.setFillColor(245,246,248);doc.roundedRect(19,y-1.5,187,7,2,2,'F');doc.setFont('helvetica','italic');doc.setFontSize(7.5);doc.setTextColor(107,114,128);const al=doc.splitTextToSize('R: '+row.respuesta,183);doc.text(al,21,y+2.5);y+=al.length*3.8+3;}
+        if(row?.escala_madurez){chk(5);doc.setFont('helvetica','normal');doc.setFontSize(7);doc.setTextColor(107,114,128);doc.text(`Madurez: ${row.escala_madurez}/5`,21,y);y+=5;}
+        y+=1;
+      });
+    });
+  });
+  doc.addPage();y=20;
+  secHdr('KPIs — Métricas de Desempeño',RED);
+  KPI_BLOCKS.forEach(blk=>{
+    modLbl('Bloque '+blk.title);
+    const kd=blk.rows.map((r,ri)=>{const kid=`kpi_${blk.title.replace(/\W+/g,'_')}_${ri}`;return[r[0],r[1],document.getElementById(kid+'_rep')?.value||'',document.getElementById(kid+'_med')?.value||'',document.getElementById(kid+'_sem')?.value||''];});
+    doc.autoTable({startY:y,head:[['KPI','Benchmark','Reportado','Medido','🚦']],body:kd,styles:{fontSize:7,cellPadding:2,font:'helvetica'},headStyles:{fillColor:NAV,textColor:255,fontStyle:'bold'},alternateRowStyles:{fillColor:[245,246,248]},columnStyles:{0:{cellWidth:82},1:{cellWidth:32},2:{cellWidth:24},3:{cellWidth:24},4:{cellWidth:14}},margin:{left:10,right:10}});
+    y=doc.lastAutoTable.finalY+7;chk(8);
+  });
+  doc.save(`Diagnostico_${(meta.cliente||'proyecto').replace(/\s+/g,'_')}_${meta.fecha||'sin-fecha'}.pdf`);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  EXPORT CSV
+// ══════════════════════════════════════════════════════════════
+function exportCSV(){
+  closeModal();
+  const meta=getMeta();
+  const rows=[['#','Sección','Módulo','Pregunta','Sondeos','Madurez','Respuesta'],...collectQuestions().map(r=>[r.num,r.seccion,r.modulo,r.pregunta,r.sondeos,r.escala_madurez,r.respuesta])];
+  const csv=rows.map(r=>r.map(c=>'"'+(String(c||'').replace(/"/g,'""'))+'"').join(',')).join('\n');
+  const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a');a.href=url;a.download=`Diagnostico_${(meta.cliente||'proyecto').replace(/\s+/g,'_')}.csv`;a.click();
+  setTimeout(()=>{URL.revokeObjectURL(url);window.open('https://sheets.google.com/','_blank');},500);
+}
+
+// ══════════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════════
+render();
+document.getElementById('meta_fecha').valueAsDate=new Date();
+loadProjects();
+</script>
+</body>
+</html>
